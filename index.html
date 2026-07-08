@@ -1,0 +1,2447 @@
+<!DOCTYPE html>
+<html lang="ms" dir="ltr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard Verifikasi & Pemantauan PPS Negeri Kedah</title>
+    <meta name="description" content="Sistem pemantauan status lawatan dan fungsi Pusat Pemindahan Sementara (PPS) Jabatan Kesihatan Negeri Kedah bagi tahun 2026.">
+    
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+    
+    <!-- Leaflet.js (GIS Map) -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+    
+    <!-- Leaflet MarkerCluster -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.4.1/dist/MarkerCluster.css" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.4.1/dist/MarkerCluster.Default.css" />
+    <script src="https://unpkg.com/leaflet.markercluster@1.4.1/dist/leaflet.markercluster.js"></script>
+
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    
+    <!-- PapaParse (CSV Parser) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <style>
+        /* CSS variables for theme handling */
+        :root {
+            --bg-color: #060913;
+            --panel-bg: rgba(13, 20, 38, 0.65);
+            --panel-border: rgba(255, 255, 255, 0.08);
+            --text-primary: #f8fafc;
+            --text-secondary: #94a3b8;
+            --text-muted: #64748b;
+            
+            --color-primary: #1e3a8a;
+            --color-accent: #f59e0b;
+            --color-accent-light: #fbbf24;
+            --color-success: #10b981;
+            --color-danger: #ef4444;
+            --color-info: #0ea5e9;
+            --color-neutral: #64748b;
+
+            --badge-visited-bg: rgba(16, 185, 129, 0.15);
+            --badge-visited-text: #34d399;
+            --badge-pending-bg: rgba(245, 158, 11, 0.15);
+            --badge-pending-text: #fbbf24;
+            --badge-empty-bg: rgba(255, 255, 255, 0.05);
+            --badge-empty-text: #94a3b8;
+
+            --badge-func-bg: rgba(16, 185, 129, 0.15);
+            --badge-func-text: #34d399;
+            --badge-nofunc-bg: rgba(239, 68, 68, 0.15);
+            --badge-nofunc-text: #f87171;
+            --badge-closed-bg: rgba(100, 116, 139, 0.15);
+            --badge-closed-text: #cbd5e1;
+
+            --border-radius-lg: 16px;
+            --border-radius-md: 12px;
+            --border-radius-sm: 8px;
+            --transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+            --shadow-glow: 0 0 15px rgba(245, 158, 11, 0.15);
+        }
+
+        /* Light Theme overrides */
+        [data-theme="light"] {
+            --bg-color: #f1f5f9;
+            --panel-bg: rgba(255, 255, 255, 0.9);
+            --panel-border: rgba(0, 0, 0, 0.08);
+            --text-primary: #0f172a;
+            --text-secondary: #475569;
+            --text-muted: #94a3b8;
+            
+            --color-primary: #2563eb;
+            --color-accent: #d97706;
+            --color-accent-light: #f59e0b;
+            --color-success: #059669;
+            --color-danger: #dc2626;
+            --color-info: #0284c7;
+
+            --badge-visited-bg: rgba(5, 150, 105, 0.1);
+            --badge-visited-text: #047857;
+            --badge-pending-bg: rgba(217, 119, 6, 0.1);
+            --badge-pending-text: #b45309;
+            --badge-empty-bg: rgba(0, 0, 0, 0.05);
+            --badge-empty-text: #64748b;
+
+            --badge-func-bg: rgba(5, 150, 105, 0.1);
+            --badge-func-text: #047857;
+            --badge-nofunc-bg: rgba(220, 38, 38, 0.1);
+            --badge-nofunc-text: #b91c1c;
+            --badge-closed-bg: rgba(100, 116, 139, 0.1);
+            --badge-closed-text: #475569;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-primary);
+            min-height: 100vh;
+            overflow-x: hidden;
+            background-image: 
+                radial-gradient(at 0% 0%, rgba(30, 58, 138, 0.12) 0px, transparent 50%),
+                radial-gradient(at 100% 100%, rgba(245, 158, 11, 0.06) 0px, transparent 50%);
+            background-attachment: fixed;
+            transition: background-color 0.3s ease, color 0.3s ease;
+        }
+
+        /* App Container */
+        .app-container {
+            max-width: 1600px;
+            margin: 0 auto;
+            padding: 24px;
+        }
+
+        /* Header Brand */
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 20px;
+            background: var(--panel-bg);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid var(--panel-border);
+            border-radius: var(--border-radius-lg);
+            margin-bottom: 24px;
+            box-shadow: 0 4px 30px rgba(0, 0, 0, 0.15);
+            flex-wrap: wrap;
+            gap: 16px;
+        }
+
+        .header-brand {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+        }
+
+        .logo-img {
+            object-fit: contain;
+            filter: drop-shadow(0 0 8px rgba(255, 255, 255, 0.1));
+        }
+
+        .header-title-group h1 {
+            font-family: 'Outfit', sans-serif;
+            font-size: 24px;
+            font-weight: 800;
+            letter-spacing: -0.5px;
+            background: linear-gradient(135deg, var(--text-primary), var(--text-secondary));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .header-title-group p {
+            font-size: 13px;
+            color: var(--text-secondary);
+            margin-top: 2px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        /* Controls: Refresh & Theme toggle */
+        .header-controls {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .sync-info {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            background: rgba(255, 255, 255, 0.03);
+            padding: 6px 12px;
+            border-radius: var(--border-radius-sm);
+            border: 1px solid var(--panel-border);
+            font-size: 12px;
+            color: var(--text-secondary);
+        }
+
+        .btn-sync {
+            background: rgba(245, 158, 11, 0.1);
+            color: var(--color-accent-light);
+            border: 1px solid rgba(245, 158, 11, 0.25);
+            padding: 8px 16px;
+            border-radius: var(--border-radius-sm);
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: var(--transition);
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .btn-sync:hover {
+            background: var(--color-accent);
+            color: #000;
+            border-color: var(--color-accent);
+            transform: translateY(-1px);
+        }
+
+        .theme-toggle-btn {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid var(--panel-border);
+            color: var(--text-primary);
+            padding: 8px;
+            border-radius: var(--border-radius-sm);
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: var(--transition);
+        }
+
+        .theme-toggle-btn:hover {
+            background: rgba(255, 255, 255, 0.1);
+        }
+
+        /* Rotator animation for sync button */
+        .spin {
+            animation: rotating 1s linear infinite;
+        }
+
+        @keyframes rotating {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+
+        /* KPI Dashboard Row */
+        .kpi-row {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 20px;
+            margin-bottom: 24px;
+        }
+
+        .kpi-card {
+            background: var(--panel-bg);
+            backdrop-filter: blur(8px);
+            border: 1px solid var(--panel-border);
+            border-radius: var(--border-radius-md);
+            padding: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            transition: var(--transition);
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.05);
+            overflow: hidden;
+            position: relative;
+        }
+
+        .kpi-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 4px;
+            height: 100%;
+            background: var(--card-accent-color, var(--color-info));
+        }
+
+        .kpi-card:hover {
+            transform: translateY(-2px);
+            border-color: rgba(255, 255, 255, 0.15);
+            box-shadow: 0 8px 30px rgba(0, 0, 0, 0.15);
+        }
+
+        .kpi-details h3 {
+            font-size: 13px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            color: var(--text-muted);
+            margin-bottom: 6px;
+            font-weight: 700;
+        }
+
+        .kpi-value {
+            font-family: 'Outfit', sans-serif;
+            font-size: 32px;
+            font-weight: 800;
+            color: var(--text-primary);
+            line-height: 1;
+        }
+
+        .kpi-subtext {
+            font-size: 12px;
+            color: var(--text-secondary);
+            margin-top: 6px;
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .kpi-icon-wrapper {
+            width: 48px;
+            height: 48px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid var(--panel-border);
+            color: var(--card-accent-color, var(--color-info));
+        }
+
+        /* Filter Panel */
+        .filter-section {
+            background: var(--panel-bg);
+            border: 1px solid var(--panel-border);
+            border-radius: var(--border-radius-md);
+            padding: 20px;
+            margin-bottom: 24px;
+        }
+
+        .filter-section h2 {
+            font-family: 'Outfit', sans-serif;
+            font-size: 16px;
+            font-weight: 700;
+            margin-bottom: 16px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            color: var(--text-primary);
+        }
+
+        .filter-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 16px;
+        }
+
+        .filter-group {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .filter-group label {
+            font-size: 11px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            color: var(--text-secondary);
+        }
+
+        .filter-input {
+            background: rgba(0, 0, 0, 0.25);
+            border: 1px solid var(--panel-border);
+            color: var(--text-primary);
+            padding: 10px 14px;
+            border-radius: var(--border-radius-sm);
+            font-size: 13px;
+            outline: none;
+            transition: var(--transition);
+            width: 100%;
+        }
+
+        .filter-input:focus {
+            border-color: var(--color-accent);
+            box-shadow: 0 0 8px rgba(245, 158, 11, 0.2);
+        }
+
+        select.filter-input {
+            cursor: pointer;
+            appearance: none;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='%2394a3b8'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M19 9l-7 7-7-7'/%3E%3C/svg%3E");
+            background-repeat: no-repeat;
+            background-position: right 14px center;
+            background-size: 16px;
+            padding-right: 40px;
+        }
+
+        /* Two Column Layout: Map & Issues, Charts */
+        .dashboard-grid {
+            display: grid;
+            grid-template-columns: 2fr 1fr;
+            gap: 24px;
+            margin-bottom: 24px;
+        }
+
+        @media (max-width: 1024px) {
+            .dashboard-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .panel {
+            background: var(--panel-bg);
+            border: 1px solid var(--panel-border);
+            border-radius: var(--border-radius-md);
+            padding: 20px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.05);
+            display: flex;
+            flex-direction: column;
+            height: 100%;
+        }
+
+        .panel-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 16px;
+            border-bottom: 1px solid var(--panel-border);
+            padding-bottom: 12px;
+        }
+
+        .panel-title {
+            font-family: 'Outfit', sans-serif;
+            font-size: 16px;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            color: var(--text-primary);
+        }
+
+        /* Map styling */
+        .map-container {
+            height: 480px;
+            border-radius: var(--border-radius-sm);
+            border: 1px solid var(--panel-border);
+            position: relative;
+            overflow: hidden;
+            background: #0d1326;
+        }
+
+        /* Info popups on Map styling */
+        .leaflet-popup-content-wrapper {
+            background: rgba(13, 20, 38, 0.95) !important;
+            backdrop-filter: blur(8px);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            color: #f8fafc !important;
+            border-radius: var(--border-radius-md) !important;
+            padding: 6px;
+        }
+
+        .leaflet-popup-tip {
+            background: rgba(13, 20, 38, 0.95) !important;
+            border-left: 1px solid rgba(255, 255, 255, 0.15);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.15);
+        }
+
+        .popup-content-title {
+            font-family: 'Outfit', sans-serif;
+            font-weight: 700;
+            font-size: 14px;
+            margin-bottom: 8px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+            padding-bottom: 4px;
+            color: var(--color-accent-light);
+        }
+
+        .popup-grid {
+            display: grid;
+            grid-template-columns: auto 1fr;
+            gap: 4px 12px;
+            font-size: 12px;
+        }
+
+        .popup-label {
+            color: #94a3b8;
+            font-weight: 600;
+        }
+
+        .popup-value {
+            color: #f8fafc;
+        }
+
+        /* Alert Panel for malfunctioning PPS */
+        .malfunction-panel {
+            margin-top: 16px;
+            background: rgba(239, 68, 68, 0.05);
+            border: 1px solid rgba(239, 68, 68, 0.15);
+            border-radius: var(--border-radius-sm);
+            padding: 14px;
+        }
+
+        .malfunction-header {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            color: var(--color-danger);
+            font-size: 13px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 8px;
+        }
+
+        .malfunction-list {
+            list-style: none;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            max-height: 120px;
+            overflow-y: auto;
+        }
+
+        .malfunction-item {
+            font-size: 12px;
+            padding: 8px 10px;
+            background: rgba(239, 68, 68, 0.1);
+            border-radius: 4px;
+            border-left: 3px solid var(--color-danger);
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 12px;
+        }
+
+        .malfunction-item div strong {
+            color: #fff;
+            display: block;
+            margin-bottom: 2px;
+        }
+
+        .malfunction-item div span {
+            color: #f87171;
+            font-style: italic;
+        }
+
+        /* Right Panel: Charts */
+        .chart-box {
+            margin-bottom: 20px;
+            flex-grow: 1;
+            min-height: 250px;
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }
+
+        /* Table Section */
+        .table-section {
+            background: var(--panel-bg);
+            border: 1px solid var(--panel-border);
+            border-radius: var(--border-radius-md);
+            padding: 20px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.05);
+            margin-bottom: 24px;
+        }
+
+        .table-toolbar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 16px;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+
+        .table-info-counter {
+            font-size: 13px;
+            color: var(--text-secondary);
+        }
+
+        .btn-export {
+            background: rgba(16, 185, 129, 0.1);
+            color: #34d399;
+            border: 1px solid rgba(16, 185, 129, 0.25);
+            padding: 8px 16px;
+            border-radius: var(--border-radius-sm);
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: var(--transition);
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .btn-export:hover {
+            background: var(--color-success);
+            color: #000;
+            border-color: var(--color-success);
+        }
+
+        .table-wrapper {
+            width: 100%;
+            overflow-x: auto;
+            border-radius: var(--border-radius-sm);
+            border: 1px solid var(--panel-border);
+            background: rgba(0, 0, 0, 0.15);
+        }
+
+        table.pps-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 13px;
+            text-align: left;
+        }
+
+        table.pps-table th {
+            background: rgba(255, 255, 255, 0.03);
+            border-bottom: 1px solid var(--panel-border);
+            padding: 12px 16px;
+            font-family: 'Outfit', sans-serif;
+            font-weight: 600;
+            color: var(--text-secondary);
+            cursor: pointer;
+            user-select: none;
+            transition: var(--transition);
+            white-space: nowrap;
+        }
+
+        table.pps-table th:hover {
+            background: rgba(255, 255, 255, 0.06);
+            color: var(--text-primary);
+        }
+
+        table.pps-table th .sort-icon {
+            display: inline-flex;
+            align-items: center;
+            margin-left: 4px;
+            font-size: 10px;
+        }
+
+        table.pps-table td {
+            padding: 12px 16px;
+            border-bottom: 1px solid var(--panel-border);
+            color: var(--text-primary);
+            max-width: 300px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        table.pps-table tr:last-child td {
+            border-bottom: none;
+        }
+
+        table.pps-table tr:hover td {
+            background: rgba(255, 255, 255, 0.02);
+        }
+
+        /* Badge design */
+        .badge {
+            display: inline-flex;
+            align-items: center;
+            padding: 4px 10px;
+            border-radius: 20px;
+            font-size: 11px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.3px;
+        }
+
+        .badge-visited {
+            background: var(--badge-visited-bg);
+            color: var(--badge-visited-text);
+        }
+
+        .badge-pending {
+            background: var(--badge-pending-bg);
+            color: var(--badge-pending-text);
+        }
+
+        .badge-empty {
+            background: var(--badge-empty-bg);
+            color: var(--badge-empty-text);
+        }
+
+        .badge-func-yes {
+            background: var(--badge-func-bg);
+            color: var(--badge-func-text);
+        }
+
+        .badge-func-no {
+            background: var(--badge-nofunc-bg);
+            color: var(--badge-nofunc-text);
+        }
+
+        .badge-func-closed {
+            background: var(--badge-closed-bg);
+            color: var(--badge-closed-text);
+        }
+
+        /* Table Pagination styling */
+        .pagination-container {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-top: 16px;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+
+        .page-info {
+            font-size: 13px;
+            color: var(--text-secondary);
+        }
+
+        .page-controls {
+            display: flex;
+            gap: 6px;
+        }
+
+        .page-btn {
+            background: rgba(255, 255, 255, 0.04);
+            border: 1px solid var(--panel-border);
+            color: var(--text-primary);
+            padding: 8px 12px;
+            border-radius: var(--border-radius-sm);
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: var(--transition);
+        }
+
+        .page-btn:hover:not(:disabled) {
+            background: rgba(255, 255, 255, 0.1);
+        }
+
+        .page-btn:disabled {
+            opacity: 0.35;
+            cursor: not-allowed;
+        }
+
+        .page-btn.active {
+            background: var(--color-accent);
+            color: #000;
+            border-color: var(--color-accent);
+        }
+
+        /* Toast notifications */
+        .toast-container {
+            position: fixed;
+            bottom: 24px;
+            right: 24px;
+            z-index: 9999;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .toast {
+            background: rgba(15, 23, 42, 0.95);
+            backdrop-filter: blur(8px);
+            border: 1px solid var(--panel-border);
+            border-left: 4px solid var(--color-info);
+            color: #fff;
+            padding: 12px 20px;
+            border-radius: var(--border-radius-sm);
+            box-shadow: 0 10px 25px rgba(0,0,0,0.3);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 13px;
+            min-width: 250px;
+            animation: slideIn 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            transition: var(--transition);
+        }
+
+        @keyframes slideIn {
+            from { transform: translateX(100%); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+
+        .toast.success {
+            border-left-color: var(--color-success);
+        }
+
+        .toast.error {
+            border-left-color: var(--color-danger);
+        }
+
+        /* Loading Overlay */
+        .loading-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(6, 9, 19, 0.85);
+            z-index: 10000;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            backdrop-filter: blur(8px);
+            transition: opacity 0.3s ease;
+        }
+
+        .spinner {
+            width: 50px;
+            height: 50px;
+            border: 3px solid rgba(245, 158, 11, 0.1);
+            border-radius: 50%;
+            border-top-color: var(--color-accent);
+            animation: spin 0.8s linear infinite;
+            margin-bottom: 16px;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .loading-text {
+            font-family: 'Outfit', sans-serif;
+            font-size: 16px;
+            color: var(--text-primary);
+            font-weight: 500;
+        }
+
+        /* SVG Countdown indicator circle */
+        .countdown-circle {
+            position: relative;
+            width: 28px;
+            height: 28px;
+        }
+
+        .countdown-circle svg {
+            transform: rotate(-90deg);
+            width: 28px;
+            height: 28px;
+        }
+
+        .countdown-circle circle {
+            fill: none;
+            stroke-width: 3;
+        }
+
+        .countdown-bg {
+            stroke: rgba(255, 255, 255, 0.05);
+        }
+
+        .countdown-bar {
+            stroke: var(--color-accent);
+            stroke-dasharray: 75.4; /* 2 * PI * r (r=12) */
+            stroke-dashoffset: 0;
+            transition: stroke-dashoffset 1s linear;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Loading Screen -->
+    <div id="loadingOverlay" class="loading-overlay">
+        <div class="spinner"></div>
+        <div class="loading-text" id="loadingText">Menghubungkan ke Pangkalan Data Google Sheets...</div>
+    </div>
+
+    <div class="app-container">
+
+        <!-- Top Header Panel -->
+        <header class="header">
+            <div class="header-brand">
+                <img src="https://upload.wikimedia.org/wikipedia/commons/2/2f/Coat_of_arms_of_Malaysia.svg" alt="Jata Negara Malaysia" class="logo-img" width="50" height="40" onerror="this.style.display='none'">
+                <div class="header-title-group">
+                    <h1>Dashboard Pemantauan & Verifikasi PPS Kedah</h1>
+                    <p>
+                        <i data-lucide="shield-alert" style="width: 14px; height: 14px; color: var(--color-accent);"></i>
+                        Portal Pemantauan Status Lawatan & Fungsi Pusat Pemindahan Sementara (JKN Kedah)
+                    </p>
+                </div>
+            </div>
+            
+            <div class="header-controls">
+                <!-- Auto refresh countdown visualizer -->
+                <div class="sync-info">
+                    <div class="countdown-circle">
+                        <svg>
+                            <circle class="countdown-bg" cx="14" cy="14" r="12"></circle>
+                            <circle id="countdownBar" class="countdown-bar" cx="14" cy="14" r="12"></circle>
+                        </svg>
+                    </div>
+                    <span id="syncStatus">Segarkan dalam 300s</span>
+                </div>
+                
+                <!-- Manual refresh -->
+                <button class="btn-sync" id="btnSync">
+                    <i data-lucide="refresh-cw" id="syncIcon" style="width: 14px; height: 14px;"></i>
+                    Kemaskini Data
+                </button>
+
+                <!-- Light/Dark toggle -->
+                <button class="theme-toggle-btn" id="themeToggleBtn" title="Tukar Tema Warna">
+                    <i data-lucide="sun" id="themeIcon" style="width: 16px; height: 16px;"></i>
+                </button>
+            </div>
+        </header>
+
+        <!-- KPI Scorecard Cards Grid -->
+        <div class="kpi-row">
+            <!-- Total PPS Card -->
+            <div class="kpi-card" style="--card-accent-color: var(--color-info);">
+                <div class="kpi-details">
+                    <h3>Jumlah PPS Kedah</h3>
+                    <div class="kpi-value" id="kpiTotalPPS">-</div>
+                    <div class="kpi-subtext">Evakuasi Bencana Banjir</div>
+                </div>
+                <div class="kpi-icon-wrapper">
+                    <i data-lucide="home" style="width: 24px; height: 24px;"></i>
+                </div>
+            </div>
+
+            <!-- Visits Progress Card -->
+            <div class="kpi-card" style="--card-accent-color: var(--color-accent);">
+                <div class="kpi-details">
+                    <h3>Status Verifikasi PPS (2026)</h3>
+                    <div class="kpi-value" id="kpiVisitPercent">-</div>
+                    <div class="kpi-subtext" id="kpiVisitStats">
+                        - Telah Dilawati | - Belum Dilawati
+                    </div>
+                </div>
+                <div class="kpi-icon-wrapper">
+                    <i data-lucide="check-square" style="width: 24px; height: 24px;"></i>
+                </div>
+            </div>
+
+            <!-- Functions Health Card -->
+            <div class="kpi-card" style="--card-accent-color: var(--color-success);">
+                <div class="kpi-details">
+                    <h3>Verifikasi Fungsi PPS</h3>
+                    <div class="kpi-value" id="kpiFuncPercent">-</div>
+                    <div class="kpi-subtext" id="kpiFuncStats">
+                        - Berfungsi | - Tidak Berfungsi
+                    </div>
+                </div>
+                <div class="kpi-icon-wrapper">
+                    <i data-lucide="activity" style="width: 24px; height: 24px;"></i>
+                </div>
+            </div>
+
+            <!-- Evacuation Capacity Card -->
+            <div class="kpi-card" style="--card-accent-color: var(--color-info);">
+                <div class="kpi-details">
+                    <h3>Kapasiti Evakuasi</h3>
+                    <div class="kpi-value" id="kpiCapacity">-</div>
+                    <div class="kpi-subtext" id="kpiCapacitySub">
+                        Jumlah Kapasiti Keseluruhan
+                    </div>
+                </div>
+                <div class="kpi-icon-wrapper">
+                    <i data-lucide="users" style="width: 24px; height: 24px;"></i>
+                </div>
+            </div>
+        </div>
+
+        <!-- Filter Selection Box -->
+        <section class="filter-section">
+            <h2>
+                <i data-lucide="sliders-horizontal" style="width: 18px; height: 18px; color: var(--color-accent);"></i>
+                Tapis Pilihan Data & Paparan Dashboard
+            </h2>
+            <div class="filter-grid">
+                <!-- Search PPS name -->
+                <div class="filter-group">
+                    <label for="searchPPS">Cari Nama PPS / DUN / Parlimen</label>
+                    <input type="text" id="searchPPS" class="filter-input" placeholder="Masukkan kata kunci...">
+                </div>
+
+                <!-- District Filter -->
+                <div class="filter-group">
+                    <label for="filterDistrict">Daerah</label>
+                    <select id="filterDistrict" class="filter-input">
+                        <option value="ALL">SEMUA DAERAH (12)</option>
+                    </select>
+                </div>
+
+                <!-- Visit Status Filter -->
+                <div class="filter-group">
+                    <label for="filterVisitStatus">Status Lawatan PKD (2026)</label>
+                    <select id="filterVisitStatus" class="filter-input">
+                        <option value="ALL">Semua Status</option>
+                        <option value="Telah Dilawati">Telah Dilawati (Diverifikasi)</option>
+                        <option value="Belum Dilawati">Belum Dilawati (Diverifikasi)</option>
+                        <option value="BLANK">Blank cell (Belum Diverifikasi)</option>
+                    </select>
+                </div>
+
+                <!-- Functional Status Filter -->
+                <div class="filter-group">
+                    <label for="filterFuncStatus">Status Fungsi Semasa</label>
+                    <select id="filterFuncStatus" class="filter-input">
+                        <option value="ALL">Semua Status</option>
+                        <option value="Masih Berfungsi">Masih Berfungsi (Diverifikasi)</option>
+                        <option value="Tidak Berfungsi">Tidak Berfungsi (Diverifikasi)</option>
+                        <option value="Tutup Kekal">Tutup Kekal (Diverifikasi)</option>
+                        <option value="BLANK">Blank cell (Belum Diverifikasi)</option>
+                    </select>
+                </div>
+            </div>
+        </section>
+
+        <!-- Main Dashboard Core (Map & Charts Grid) -->
+        <div class="dashboard-grid">
+            
+            <!-- Left Panel: GIS Map -->
+            <div class="panel">
+                <div class="panel-header">
+                    <h2 class="panel-title">
+                        <i data-lucide="map" style="width: 18px; height: 18px; color: var(--color-info);"></i>
+                        Taburan Geografi GIS Pusat Pemindahan Sementara (PPS)
+                    </h2>
+                    <span style="font-size:12px; color:var(--text-secondary);">Klik penanda/daerah untuk detail</span>
+                </div>
+                
+                <div class="map-container" id="map"></div>
+
+                <!-- Malfunctional Centers Warning Panel (Inside Map section for visibility) -->
+                <div class="malfunction-panel" id="malfunctionPanel" style="display: none;">
+                    <div class="malfunction-header">
+                        <i data-lucide="alert-triangle" style="width: 16px; height: 16px;"></i>
+                        PPS Dikesan Mengalami Isu / Tidak Berfungsi (2026)
+                    </div>
+                    <ul class="malfunction-list" id="malfunctionList">
+                        <!-- Filled dynamically -->
+                    </ul>
+                </div>
+            </div>
+
+            <!-- Right Panel: Data Analytics Charts -->
+            <div class="panel">
+                <div class="panel-header">
+                    <h2 class="panel-title">
+                        <i data-lucide="bar-chart-3" style="width: 18px; height: 18px; color: var(--color-accent);"></i>
+                        Analisis Statistik Verifikasi
+                    </h2>
+                </div>
+                
+                <!-- Chart 1: Stacked Bar visit progress by district -->
+                <h4 style="font-size:12px; margin-bottom:8px; text-transform:uppercase; color:var(--text-muted);">Status Lawatan Mengikut Daerah</h4>
+                <div class="chart-box" style="min-height: 380px; height: 380px;">
+                    <canvas id="districtVisitChart"></canvas>
+                </div>
+
+                <div style="height: 1px; background: var(--panel-border); margin: 16px 0;"></div>
+
+                <!-- Chart 2: Functions Doughnut Chart -->
+                <h4 style="font-size:12px; margin-bottom:8px; text-transform:uppercase; color:var(--text-muted);">Taburan Status Fungsi Semasa</h4>
+                <div class="chart-box">
+                    <canvas id="functionStatusChart"></canvas>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- Row 3: District Progress Table & Facility Type / JKN Confirmation -->
+        <div class="dashboard-grid" style="grid-template-columns: 2fr 1fr; margin-bottom: 24px;">
+            <!-- Left: District Progress Table -->
+            <div class="panel">
+                <div class="panel-header">
+                    <h2 class="panel-title">
+                        <i data-lucide="list-ordered" style="width: 18px; height: 18px; color: var(--color-success);"></i>
+                        Ringkasan Prestasi Verifikasi Mengikut Daerah
+                    </h2>
+                </div>
+                <div class="table-wrapper">
+                    <table class="pps-table" id="districtProgressTable">
+                        <thead>
+                            <tr>
+                                <th>Daerah</th>
+                                <th style="text-align: right;">Jumlah PPS</th>
+                                <th style="text-align: right; color: var(--color-success)">Dilawati</th>
+                                <th style="text-align: right; color: var(--color-accent)">Belum Dilawat</th>
+                                <th style="text-align: right; color: var(--color-info)">Belum Diverifikasi</th>
+                                <th style="text-align: right;">% Kemajuan</th>
+                                <th style="text-align: center;">Tindakan</th>
+                            </tr>
+                        </thead>
+                        <tbody id="districtProgressBody">
+                            <!-- Filled dynamically -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Right: Facility Types & JKN Confirmation -->
+            <div class="panel">
+                <div class="panel-header">
+                    <h2 class="panel-title">
+                        <i data-lucide="check-check" style="width: 18px; height: 18px; color: var(--color-accent);"></i>
+                        Jenis Premis & Pengesahan JKN
+                    </h2>
+                </div>
+                
+                <!-- JKN Confirmation Widget -->
+                <div style="background: rgba(255, 255, 255, 0.02); border: 1px solid var(--panel-border); border-radius: var(--border-radius-sm); padding: 14px; margin-bottom: 20px;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                        <span style="font-size:11px; font-weight:700; color:var(--text-secondary); text-transform:uppercase; letter-spacing:0.5px;">PENGESAHAN JKN KEDAH</span>
+                        <span id="jknConfirmPercent" style="font-family:'JetBrains Mono', monospace; font-size:13px; font-weight:700; color:var(--color-danger)">0%</span>
+                    </div>
+                    <div style="height:6px; background:rgba(255,255,255,0.05); border-radius:3px; overflow:hidden; margin-bottom:10px;">
+                        <div id="jknConfirmBar" style="height:100%; width:0%; background:var(--color-danger); transition:var(--transition)"></div>
+                    </div>
+                    <div class="popup-grid" style="font-size:11px;">
+                        <span class="popup-label">Disahkan JKN:</span> <span class="popup-value" id="jknConfirmedCount">0 / 0</span>
+                        <span class="popup-label">Belum Disahkan:</span> <span class="popup-value" id="jknUnconfirmedCount">0 / 0</span>
+                    </div>
+                </div>
+
+                <!-- Facility Type Progress Bars (Sekolah vs. Dewan vs. Masjid) -->
+                <h4 style="font-size:11px; margin-bottom:10px; text-transform:uppercase; color:var(--text-muted); letter-spacing:0.5px;">Analisis Jenis Premis PPS (Sekolah vs. Dewan vs. Masjid)</h4>
+                
+                <div style="display: flex; flex-direction: column; gap: 8px; margin-bottom: 20px; background: rgba(255,255,255,0.01); border: 1px solid var(--panel-border); border-radius: var(--border-radius-sm); padding: 12px;">
+                    <!-- Sekolah -->
+                    <div>
+                        <div style="display:flex; justify-content:space-between; font-size:11px; margin-bottom:3px; font-weight:600;">
+                            <span>🏫 Sekolah</span>
+                            <span id="premiseSekolahVal" style="font-family:'JetBrains Mono', monospace;">-</span>
+                        </div>
+                        <div style="height:5px; background:rgba(255,255,255,0.04); border-radius:2.5px; overflow:hidden;">
+                            <div id="premiseSekolahBar" style="height:100%; width:0%; background:#3b82f6; transition:var(--transition)"></div>
+                        </div>
+                    </div>
+                    
+                    <!-- Dewan -->
+                    <div>
+                        <div style="display:flex; justify-content:space-between; font-size:11px; margin-bottom:3px; font-weight:600;">
+                            <span>🏢 Dewan</span>
+                            <span id="premiseDewanVal" style="font-family:'JetBrains Mono', monospace;">-</span>
+                        </div>
+                        <div style="height:5px; background:rgba(255,255,255,0.04); border-radius:2.5px; overflow:hidden;">
+                            <div id="premiseDewanBar" style="height:100%; width:0%; background:#f59e0b; transition:var(--transition)"></div>
+                        </div>
+                    </div>
+                    
+                    <!-- Masjid -->
+                    <div>
+                        <div style="display:flex; justify-content:space-between; font-size:11px; margin-bottom:3px; font-weight:600;">
+                            <span>🕌 Masjid</span>
+                            <span id="premiseMasjidVal" style="font-family:'JetBrains Mono', monospace;">-</span>
+                        </div>
+                        <div style="height:5px; background:rgba(255,255,255,0.04); border-radius:2.5px; overflow:hidden;">
+                            <div id="premiseMasjidBar" style="height:100%; width:0%; background:#10b981; transition:var(--transition)"></div>
+                        </div>
+                    </div>
+
+                    <!-- Surau -->
+                    <div>
+                        <div style="display:flex; justify-content:space-between; font-size:11px; margin-bottom:3px; font-weight:600;">
+                            <span>🕌 Surau</span>
+                            <span id="premiseSurauVal" style="font-family:'JetBrains Mono', monospace;">-</span>
+                        </div>
+                        <div style="height:5px; background:rgba(255,255,255,0.04); border-radius:2.5px; overflow:hidden;">
+                            <div id="premiseSurauBar" style="height:100%; width:0%; background:#0ea5e9; transition:var(--transition)"></div>
+                        </div>
+                    </div>
+
+                    <!-- Lain-lain -->
+                    <div>
+                        <div style="display:flex; justify-content:space-between; font-size:11px; margin-bottom:3px; font-weight:600;">
+                            <span>📦 Lain-lain</span>
+                            <span id="premiseLainVal" style="font-family:'JetBrains Mono', monospace;">-</span>
+                        </div>
+                        <div style="height:5px; background:rgba(255,255,255,0.04); border-radius:2.5px; overflow:hidden;">
+                            <div id="premiseLainBar" style="height:100%; width:0%; background:#64748b; transition:var(--transition)"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Facility Type Chart -->
+                <div class="chart-box" style="min-height: 150px; height: 150px; margin-bottom:0;">
+                    <canvas id="facilityTypeChart"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <!-- Table Explorer Section -->
+        <section class="table-section">
+            <div class="table-toolbar">
+                <div class="table-info-counter">
+                    Menunjukkan <span id="filteredCount" style="font-weight:700; color:var(--color-accent-light);">-</span> daripada <span id="totalCount" style="font-weight:600;">-</span> PPS Kedah
+                </div>
+                <button class="btn-export" id="btnExport">
+                    <i data-lucide="download" style="width: 14px; height: 14px;"></i>
+                    Eksport Hasil Carian (.csv)
+                </button>
+            </div>
+
+            <!-- Table Wrapper -->
+            <div class="table-wrapper">
+                <table class="pps-table" id="ppsTable">
+                    <thead>
+                        <tr>
+                            <th onclick="handleSort('PPS')">Nama PPS <span class="sort-icon" id="sort_PPS">⇅</span></th>
+                            <th onclick="handleSort('Daerah')">Daerah <span class="sort-icon" id="sort_Daerah">⇅</span></th>
+                            <th onclick="handleSort('DUN')">DUN <span class="sort-icon" id="sort_DUN">⇅</span></th>
+                            <th onclick="handleSort('Kapasiti')" style="text-align: right;">Kapasiti <span class="sort-icon" id="sort_Kapasiti">⇅</span></th>
+                            <th onclick="handleSort('Status_Lawatan_PKD_2026')">Status Lawatan (2026) <span class="sort-icon" id="sort_Status_Lawatan_PKD_2026">⇅</span></th>
+                            <th onclick="handleSort('Status_Fungsi_Semasa')">Status Fungsi <span class="sort-icon" id="sort_Status_Fungsi_Semasa">⇅</span></th>
+                            <th>Ulasan / Catatan</th>
+                        </tr>
+                    </thead>
+                    <tbody id="ppsTableBody">
+                        <tr>
+                            <td colspan="7" style="text-align: center; padding: 40px; color: var(--text-muted);">
+                                Memuatkan baris data...
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Pagination Layout -->
+            <div class="pagination-container">
+                <div class="page-info" id="paginationInfo">
+                    Halaman - dari -
+                </div>
+                
+                <div class="page-controls" id="paginationControls">
+                    <!-- Dynamic pagination buttons -->
+                </div>
+            </div>
+        </section>
+
+    </div>
+
+    <!-- Toast container -->
+    <div class="toast-container" id="toastContainer"></div>
+
+    <script>
+        // Google Sheets Published CSV Endpoint
+        const SHEET_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vTf1QfkAclUHFpdAYZ87d6UUu71mPGF4VLJ83jfWw01Sazmf95hx9lKBq8SYj3rBnuSOWDLat9Ojht6/pub?gid=1321416036&single=true&output=csv";
+        
+        // App State
+        let rawData = [];
+        let filteredData = [];
+        let districtsList = [];
+        
+        // Sorting State
+        let currentSortColumn = 'PPS';
+        let currentSortDirection = 'asc'; // 'asc' or 'desc'
+
+        // Pagination State
+        let currentPage = 1;
+        const rowsPerPage = 20;
+
+        // Auto Refresh State
+        const REFRESH_INTERVAL_SEC = 300; // 5 minutes
+        let secondsRemaining = REFRESH_INTERVAL_SEC;
+        let refreshTimer = null;
+
+        // Chart References
+        let districtChartRef = null;
+        let functionChartRef = null;
+        let facilityTypeChartRef = null;
+
+        // Leaflet GIS Map state
+        let map = null;
+        let markerCluster = null;
+        let districtLayerGroup = null;
+        let districtPolygons = {}; // Map of district name -> L.polygon
+
+        // Initialize application on load
+        window.addEventListener('DOMContentLoaded', () => {
+            // Setup icons
+            lucide.createIcons();
+
+            // Set default theme from localStorage
+            initTheme();
+
+            // Setup GIS map
+            initMap();
+
+            // Initial load of data
+            loadDashboardData();
+
+            // Setup DOM event listeners
+            document.getElementById('btnSync').addEventListener('click', () => {
+                showToast("Memulakan penyegaran data...", "info");
+                loadDashboardData();
+            });
+
+            document.getElementById('themeToggleBtn').addEventListener('click', toggleTheme);
+            
+            // Set up search and filter inputs
+            document.getElementById('searchPPS').addEventListener('input', triggerFilters);
+            document.getElementById('filterDistrict').addEventListener('change', triggerFilters);
+            document.getElementById('filterVisitStatus').addEventListener('change', triggerFilters);
+            document.getElementById('filterFuncStatus').addEventListener('change', triggerFilters);
+            
+            // Export button
+            document.getElementById('btnExport').addEventListener('click', exportToCSV);
+
+            // Start auto refresh counter
+            startRefreshTimer();
+        });
+
+        // Initialize GIS Leaflet Map
+        function initMap() {
+            // Kedah coordinates zoom center
+            map = L.map('map', {
+                center: [6.05, 100.55],
+                zoom: 9,
+                minZoom: 8,
+                maxZoom: 14
+            });
+
+            // Dark Mode or Light Mode Tile select
+            setMapTheme();
+
+            // Marker clusters
+            markerCluster = L.markerClusterGroup({
+                showCoverageOnHover: false,
+                maxClusterRadius: 40
+            });
+            map.addLayer(markerCluster);
+
+            districtLayerGroup = L.layerGroup().addTo(map);
+
+            // Attempt to load and draw Kedah Districts GeoJSON
+            loadDistrictGeoJSON();
+        }
+
+        // Draw boundaries from Local GeoJSON
+        async function loadDistrictGeoJSON() {
+            try {
+                const response = await fetch('Daerah_Kedah.geojson');
+                if (!response.ok) throw new Error("File sempadan Daerah GeoJSON tidak ditemui.");
+                
+                const geojsonData = await response.json();
+                
+                L.geoJSON(geojsonData, {
+                    style: function(feature) {
+                        return {
+                            color: 'var(--color-info)',
+                            weight: 1.5,
+                            fillColor: 'var(--color-info)',
+                            fillOpacity: 0.05,
+                            className: 'district-polygon'
+                        };
+                    },
+                    onEachFeature: function(feature, layer) {
+                        const districtNameUpper = (feature.properties.name || '').toUpperCase();
+                        districtPolygons[districtNameUpper] = layer;
+                        
+                        layer.on('mouseover', function(e) {
+                            this.setStyle({
+                                fillOpacity: 0.15,
+                                weight: 2.5,
+                                color: 'var(--color-accent)'
+                            });
+                            showDistrictTooltip(districtNameUpper, e.latlng);
+                        });
+
+                        layer.on('mouseout', function() {
+                            this.setStyle({
+                                fillOpacity: 0.05,
+                                weight: 1.5,
+                                color: 'var(--color-info)'
+                            });
+                            map.closePopup();
+                        });
+
+                        layer.on('click', function() {
+                            document.getElementById('filterDistrict').value = capitalizeFirst(districtNameUpper);
+                            triggerFilters();
+                            document.querySelector('.table-section').scrollIntoView({ behavior: 'smooth' });
+                        });
+                    }
+                }).addTo(districtLayerGroup);
+                
+            } catch (err) {
+                console.warn("District GeoJSON boundaries not drawn:", err.message);
+            }
+        }
+
+        // Show Tooltip summary when hovering on a district polygon
+        function showDistrictTooltip(districtName, latlng) {
+            // Count metrics for district
+            const list = rawData.filter(d => d.Daerah.toUpperCase() === districtName.toUpperCase());
+            const total = list.length;
+            if (total === 0) return;
+
+            const visited = list.filter(d => d.Status_Lawatan_PKD_2026 === 'Telah Dilawati').length;
+            const notVisited = list.filter(d => d.Status_Lawatan_PKD_2026 === 'Belum Dilawati').length;
+            
+            const functional = list.filter(d => d.Status_Fungsi_Semasa === 'Masih Berfungsi').length;
+            const nonFunctional = list.filter(d => d.Status_Fungsi_Semasa === 'Tidak Berfungsi').length;
+            const closed = list.filter(d => d.Status_Fungsi_Semasa === 'Tutup Kekal').length;
+
+            const content = `
+                <div style="padding: 4px;">
+                    <div class="popup-content-title" style="margin-bottom:6px; font-size:13px; color:var(--color-accent-light)">DAERAH: ${capitalizeFirst(districtName)}</div>
+                    <div class="popup-grid" style="row-gap:2px;">
+                        <span class="popup-label">Jumlah PPS:</span> <span class="popup-value" style="font-weight:700">${total}</span>
+                        <span class="popup-label">Telah Dilawati:</span> <span class="popup-value" style="color:var(--color-success)">${visited}</span>
+                        <span class="popup-label">Belum Dilawati:</span> <span class="popup-value" style="color:var(--color-accent)">${notVisited}</span>
+                        <span class="popup-label">Masih Berfungsi:</span> <span class="popup-value">${functional}</span>
+                        <span class="popup-label">Tercemar/Rosak:</span> <span class="popup-value" style="color:var(--color-danger); font-weight:700">${nonFunctional}</span>
+                    </div>
+                    <div style="font-size:10px; color:#64748b; margin-top:8px; text-align:center;">Klik untuk tapis senarai daerah ini</div>
+                </div>
+            `;
+
+            L.popup()
+                .setLatLng(latlng)
+                .setContent(content)
+                .openOn(map);
+        }
+
+        // Set tile style based on theme settings
+        let currentTileLayer = null;
+        function setMapTheme() {
+            if (currentTileLayer) {
+                map.removeLayer(currentTileLayer);
+            }
+
+            const theme = document.documentElement.getAttribute('data-theme');
+            let tileUrl = '';
+            let attrib = '';
+
+            if (theme === 'light') {
+                tileUrl = 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png';
+                attrib = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>';
+            } else {
+                // Command center dark tile layer
+                tileUrl = 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png';
+                attrib = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>';
+            }
+
+            currentTileLayer = L.tileLayer(tileUrl, {
+                attribution: attrib,
+                maxZoom: 19
+            }).addTo(map);
+        }
+
+        // Fetch Google Sheet CSV data
+        function loadDashboardData() {
+            const overlay = document.getElementById('loadingOverlay');
+            const syncIcon = document.getElementById('syncIcon');
+            
+            overlay.style.opacity = '1';
+            overlay.style.pointerEvents = 'all';
+            syncIcon.classList.add('spin');
+
+            // Cache bust timestamp to prevent getting stale data
+            const cacheBustUrl = `${SHEET_CSV_URL}&_cb=${Date.now()}`;
+
+            Papa.parse(cacheBustUrl, {
+                download: true,
+                header: true,
+                skipEmptyLines: true,
+                complete: function(results) {
+                    rawData = results.data;
+                    
+                    // Basic validation of fields
+                    if (rawData.length > 0 && ('PPS' in rawData[0]) && ('Daerah' in rawData[0])) {
+                        processData();
+                        showToast("Data berjaya dikemaskini daripada Google Sheets!", "success");
+                        secondsRemaining = REFRESH_INTERVAL_SEC; // reset timer
+                    } else {
+                        showToast("Format CSV tidak sah. Sila semak pautan sheet.", "error");
+                        console.error("Missing mandatory fields. Found columns:", Object.keys(rawData[0] || {}));
+                    }
+                    
+                    // Remove loading overlay
+                    setTimeout(() => {
+                        overlay.style.opacity = '0';
+                        overlay.style.pointerEvents = 'none';
+                        syncIcon.classList.remove('spin');
+                    }, 500);
+                },
+                error: function(err) {
+                    showToast("Gagal memuatkan data Google Sheets.", "error");
+                    console.error("PapaParse error:", err);
+                    
+                    overlay.style.opacity = '0';
+                    overlay.style.pointerEvents = 'none';
+                    syncIcon.classList.remove('spin');
+                }
+            });
+        }
+
+        // Process raw CSV data, populate select options, extract unique districts
+        function processData() {
+            // Extract unique districts
+            const districtsMap = {};
+            rawData.forEach(row => {
+                let d = row.Daerah ? row.Daerah.trim() : '';
+                if (d) {
+                    districtsMap[capitalizeFirst(d)] = true;
+                }
+            });
+            
+            districtsList = Object.keys(districtsMap).sort();
+            
+            // Populate District Dropdown
+            const districtDropdown = document.getElementById('filterDistrict');
+            const savedValue = districtDropdown.value;
+            
+            // Reset dropdown
+            districtDropdown.innerHTML = '<option value="ALL">SEMUA DAERAH (12)</option>';
+            districtsList.forEach(dist => {
+                const opt = document.createElement('option');
+                opt.value = dist;
+                opt.textContent = dist.toUpperCase();
+                districtDropdown.appendChild(opt);
+            });
+
+            // Restore selection if exists
+            if (districtsList.includes(savedValue)) {
+                districtDropdown.value = savedValue;
+            }
+
+            // Set counts on UI
+            document.getElementById('totalCount').textContent = rawData.length;
+
+            // Trigger filtering & layout redrawing
+            triggerFilters();
+        }
+
+        // Helper: Capitalize district name nicely (e.g. BALING -> Baling)
+        function capitalizeFirst(str) {
+            if (!str) return '';
+            return str.split(' ').map(word => {
+                return word.charAt(0).toUpperCase() + word.slice(1).toLowerCase();
+            }).join(' ');
+        }
+
+        // Apply search inputs & dropdown filters to dataset
+        function triggerFilters() {
+            const query = document.getElementById('searchPPS').value.toLowerCase().trim();
+            const districtFilter = document.getElementById('filterDistrict').value;
+            const visitFilter = document.getElementById('filterVisitStatus').value;
+            const funcFilter = document.getElementById('filterFuncStatus').value;
+
+            filteredData = rawData.filter(row => {
+                // 1. Text Search matching PPS name, DUN, or Parlimen
+                const ppsVal = (row.PPS || '').toLowerCase();
+                const dunVal = (row.DUN || '').toLowerCase();
+                const parlimenVal = (row.Parlimen || '').toLowerCase();
+                
+                const matchesSearch = !query || 
+                    ppsVal.includes(query) || 
+                    dunVal.includes(query) || 
+                    parlimenVal.includes(query);
+
+                // 2. District Filter
+                const distVal = capitalizeFirst(row.Daerah || '');
+                const matchesDistrict = (districtFilter === 'ALL') || (distVal === districtFilter);
+
+                // 3. Visit Status Filter
+                const vStat = (row.Status_Lawatan_PKD_2026 || '').trim();
+                let matchesVisit = false;
+                if (visitFilter === 'ALL') {
+                    matchesVisit = true;
+                } else if (visitFilter === 'Telah Dilawati') {
+                    matchesVisit = (vStat === 'Telah Dilawati');
+                } else if (visitFilter === 'Belum Dilawati') {
+                    matchesVisit = (vStat === 'Belum Dilawati');
+                } else if (visitFilter === 'BLANK') {
+                    matchesVisit = (vStat === '');
+                }
+
+                // 4. Functional Status Filter
+                const fStat = (row.Status_Fungsi_Semasa || '').trim();
+                let matchesFunc = false;
+                if (funcFilter === 'ALL') {
+                    matchesFunc = true;
+                } else if (funcFilter === 'Masih Berfungsi') {
+                    matchesFunc = (fStat === 'Masih Berfungsi');
+                } else if (funcFilter === 'Tidak Berfungsi') {
+                    matchesFunc = (fStat === 'Tidak Berfungsi');
+                } else if (funcFilter === 'Tutup Kekal') {
+                    matchesFunc = (fStat === 'Tutup Kekal');
+                } else if (funcFilter === 'BLANK') {
+                    matchesFunc = (fStat === '');
+                }
+
+                return matchesSearch && matchesDistrict && matchesVisit && matchesFunc;
+            });
+
+            // Apply active sort
+            sortDataset();
+
+            // Refresh UI components
+            currentPage = 1;
+            renderKPIs();
+            renderTable();
+            renderCharts();
+            renderMapMarkers();
+            renderMalfunctioningList();
+            renderDistrictProgressTable();
+            renderJKNConfirmation();
+            renderPremiseTypeAnalysis();
+            
+            document.getElementById('filteredCount').textContent = filteredData.length;
+        }
+
+        // Update the top KPI Metrics
+        function renderKPIs() {
+            const total = filteredData.length;
+            document.getElementById('kpiTotalPPS').textContent = total;
+
+            // Visit (Verification) calculations based on user definition (populated vs blank cells)
+            const verified = filteredData.filter(d => {
+                const s = (d.Status_Lawatan_PKD_2026 || '').trim();
+                return s === 'Telah Dilawati' || s === 'Belum Dilawati';
+            }).length;
+            const unverified = total - verified;
+            
+            const visitPercent = total > 0 ? Math.round((verified / total) * 100) : 0;
+            document.getElementById('kpiVisitPercent').textContent = `${visitPercent}%`;
+            document.getElementById('kpiVisitStats').textContent = `${verified} Diverifikasi | ${unverified} Belum Diverifikasi`;
+
+            // Functional status calculations
+            const functional = filteredData.filter(d => d.Status_Fungsi_Semasa === 'Masih Berfungsi').length;
+            const nonFunctional = filteredData.filter(d => d.Status_Fungsi_Semasa === 'Tidak Berfungsi').length;
+            const closed = filteredData.filter(d => d.Status_Fungsi_Semasa === 'Tutup Kekal').length;
+            const emptyFunc = total - functional - nonFunctional - closed;
+
+            const activePercent = total > 0 ? Math.round((functional / total) * 100) : 0;
+            document.getElementById('kpiFuncPercent').textContent = `${activePercent}%`;
+            document.getElementById('kpiFuncStats').textContent = `${functional} Berfungsi | ${nonFunctional} Rosak | ${closed} Tutup`;
+
+            // Capacity summary
+            let totalCap = 0;
+            filteredData.forEach(d => {
+                const cap = parseInt(d.Kapasiti) || 0;
+                totalCap += cap;
+            });
+            document.getElementById('kpiCapacity').textContent = totalCap.toLocaleString();
+            document.getElementById('kpiCapacitySub').textContent = `Muat maksima evakuasi`;
+        }
+
+        // Render District Progress Summary Table
+        function renderDistrictProgressTable() {
+            const tbody = document.getElementById('districtProgressBody');
+            tbody.innerHTML = '';
+
+            // Calculate progress for each district globally using rawData
+            const activeDistrictFilter = document.getElementById('filterDistrict').value;
+
+            districtsList.forEach(dist => {
+                const list = rawData.filter(row => capitalizeFirst(row.Daerah || '') === dist);
+                const total = list.length;
+                if (total === 0) return;
+
+                const visited = list.filter(row => row.Status_Lawatan_PKD_2026 === 'Telah Dilawati').length;
+                const notVisited = list.filter(row => row.Status_Lawatan_PKD_2026 === 'Belum Dilawati').length;
+                const unverified = total - visited - notVisited;
+
+                const progressPercent = total > 0 ? Math.round(((visited + notVisited) / total) * 100) : 0;
+                
+                const tr = document.createElement('tr');
+                
+                // Highlight active filtered row
+                if (dist === activeDistrictFilter) {
+                    tr.style.background = 'rgba(245, 158, 11, 0.08)';
+                    tr.style.borderLeft = '4px solid var(--color-accent)';
+                }
+
+                // Action button to quickly filter by this district
+                const actionBtn = `<button class="page-btn" style="padding: 4px 10px; font-size: 11px; margin: 0 auto; display: block;" onclick="selectDistrict('${dist}')">TAPIS</button>`;
+
+                tr.innerHTML = `
+                    <td style="font-weight: 600;">${dist.toUpperCase()}</td>
+                    <td style="text-align: right; font-family: 'JetBrains Mono', monospace;">${total}</td>
+                    <td style="text-align: right; color: var(--color-success); font-family: 'JetBrains Mono', monospace;">${visited}</td>
+                    <td style="text-align: right; color: var(--color-accent); font-family: 'JetBrains Mono', monospace;">${notVisited}</td>
+                    <td style="text-align: right; color: var(--color-info); font-family: 'JetBrains Mono', monospace;">${unverified}</td>
+                    <td style="text-align: right; font-weight: 700; font-family: 'JetBrains Mono', monospace;">
+                        <span style="color: ${progressPercent === 100 ? 'var(--color-success)' : 'var(--text-primary)'}">
+                            ${progressPercent}%
+                        </span>
+                    </td>
+                    <td>${actionBtn}</td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        // Global function called when clicking 'TAPIS' in the District Progress table
+        window.selectDistrict = function(districtName) {
+            document.getElementById('filterDistrict').value = districtName;
+            triggerFilters();
+            document.querySelector('.filter-section').scrollIntoView({ behavior: 'smooth' });
+            showToast(`Menapis kepada Daerah ${districtName.toUpperCase()}`, "info");
+        }
+
+        // Render JKN Confirmation stats
+        function renderJKNConfirmation() {
+            // JKN Confirmation calculations (matching active filters)
+            const verified = filteredData.filter(d => {
+                const s = (d.Status_Lawatan_PKD_2026 || '').trim();
+                return s === 'Telah Dilawati' || s === 'Belum Dilawati';
+            });
+            const verifiedCount = verified.length;
+
+            const jknConfirmed = verified.filter(d => {
+                const s = (d.Pengesahan_JKN_Kedah || '').trim();
+                return s !== '';
+            }).length;
+
+            const jknUnconfirmed = verifiedCount - jknConfirmed;
+            const jknPercent = verifiedCount > 0 ? Math.round((jknConfirmed / verifiedCount) * 100) : 0;
+
+            document.getElementById('jknConfirmPercent').textContent = `${jknPercent}%`;
+            document.getElementById('jknConfirmBar').style.width = `${jknPercent}%`;
+            document.getElementById('jknConfirmedCount').textContent = `${jknConfirmed} / ${verifiedCount}`;
+            document.getElementById('jknUnconfirmedCount').textContent = `${jknUnconfirmed} / ${verifiedCount}`;
+            
+            const bar = document.getElementById('jknConfirmBar');
+            if (jknPercent === 100) {
+                bar.style.backgroundColor = 'var(--color-success)';
+                document.getElementById('jknConfirmPercent').style.color = 'var(--color-success)';
+            } else if (jknPercent > 50) {
+                bar.style.backgroundColor = 'var(--color-accent)';
+                document.getElementById('jknConfirmPercent').style.color = 'var(--color-accent)';
+            } else {
+                bar.style.backgroundColor = 'var(--color-danger)';
+                document.getElementById('jknConfirmPercent').style.color = 'var(--color-danger)';
+            }
+        }
+
+        // Render Premise Type Analysis (Sekolah vs Dewan vs Masjid/Surau)
+        function renderPremiseTypeAnalysis() {
+            const total = filteredData.length;
+
+            const counts = { sekolah: 0, dewan: 0, masjid: 0, surau: 0, lain: 0 };
+            filteredData.forEach(row => {
+                const type = (row.Jenis || '').trim().toLowerCase();
+                if (type === 'sekolah') {
+                    counts.sekolah += 1;
+                } else if (type === 'dewan') {
+                    counts.dewan += 1;
+                } else if (type === 'masjid') {
+                    counts.masjid += 1;
+                } else if (type === 'surau') {
+                    counts.surau += 1;
+                } else {
+                    counts.lain += 1;
+                }
+            });
+
+            updatePremiseRow(counts.sekolah, total, 'premiseSekolahVal', 'premiseSekolahBar');
+            updatePremiseRow(counts.dewan, total, 'premiseDewanVal', 'premiseDewanBar');
+            updatePremiseRow(counts.masjid, total, 'premiseMasjidVal', 'premiseMasjidBar');
+            updatePremiseRow(counts.surau, total, 'premiseSurauVal', 'premiseSurauBar');
+            updatePremiseRow(counts.lain, total, 'premiseLainVal', 'premiseLainBar');
+        }
+
+        function updatePremiseRow(count, total, textId, barId) {
+            const pct = total > 0 ? Math.round((count / total) * 100) : 0;
+            document.getElementById(textId).textContent = `${count} (${pct}%)`;
+            document.getElementById(barId).style.width = `${pct}%`;
+        }
+
+        // Plot map markers for filtered PPS
+        function renderMapMarkers() {
+            // Clear current markers
+            markerCluster.clearLayers();
+
+            filteredData.forEach(pps => {
+                const lat = parseFloat(pps.Latitude);
+                const lon = parseFloat(pps.Longitude);
+
+                if (!isNaN(lat) && !isNaN(lon)) {
+                    // Decide marker icon color based on status
+                    const visitStatus = (pps.Status_Lawatan_PKD_2026 || '').trim();
+                    const funcStatus = (pps.Status_Fungsi_Semasa || '').trim();
+                    
+                    let markerColor = 'var(--color-info)'; // Default to Blue (Belum Diverifikasi / Blank Cell)
+
+                    if (funcStatus === 'Tidak Berfungsi') {
+                        markerColor = 'var(--color-danger)'; // Red alert (Tidak Berfungsi / Diverifikasi)
+                    } else if (funcStatus === 'Tutup Kekal') {
+                        markerColor = 'var(--color-neutral)'; // Faded Grey (Tutup Kekal / Diverifikasi)
+                    } else if (visitStatus === 'Telah Dilawati') {
+                        markerColor = 'var(--color-success)'; // Green (Telah Dilawati / Diverifikasi)
+                    } else if (visitStatus === 'Belum Dilawati') {
+                        markerColor = 'var(--color-accent)'; // Amber (Belum Dilawati / Diverifikasi)
+                    }
+
+                    // Create beautiful custom div marker
+                    const customIcon = L.divIcon({
+                        html: `<div style="background-color: ${markerColor}; width: 14px; height: 14px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 6px rgba(0,0,0,0.5);"></div>`,
+                        className: 'custom-leaflet-marker',
+                        iconSize: [14, 14],
+                        iconAnchor: [7, 7]
+                    });
+
+                    const marker = L.marker([lat, lon], { icon: customIcon });
+
+                    // Setup interactive popup content
+                    const popupContent = `
+                        <div style="min-width: 240px; color: var(--text-primary);">
+                            <div class="popup-content-title">${pps.PPS}</div>
+                            <div class="popup-grid">
+                                <span class="popup-label">Daerah:</span>
+                                <span class="popup-value">${capitalizeFirst(pps.Daerah)}</span>
+                                
+                                <span class="popup-label">DUN / Parlimen:</span>
+                                <span class="popup-value">${pps.DUN} / ${pps.Parlimen || '-'}</span>
+
+                                <span class="popup-label">Kapasiti:</span>
+                                <span class="popup-value">${pps.Kapasiti} Pax</span>
+
+                                <span class="popup-label">Status Lawatan:</span>
+                                <span class="popup-value">
+                                    <span class="badge ${
+                                        visitStatus === 'Telah Dilawati' ? 'badge-visited' : 
+                                        (visitStatus === 'Belum Dilawati' ? 'badge-pending' : 'badge-empty')
+                                    }">${
+                                        visitStatus === 'Telah Dilawati' ? 'TELAH DILAWATI' : 
+                                        (visitStatus === 'Belum Dilawati' ? 'BELUM DILAWATI' : 'BELUM DIVERIFIKASI')
+                                    }</span>
+                                </span>
+
+                                <span class="popup-label">Status Fungsi:</span>
+                                <span class="popup-value">
+                                    <span class="badge ${
+                                        funcStatus === 'Masih Berfungsi' ? 'badge-func-yes' : 
+                                        (funcStatus === 'Tidak Berfungsi' ? 'badge-func-no' : 
+                                         funcStatus === 'Tutup Kekal' ? 'badge-func-closed' : 'badge-empty')
+                                    }">${
+                                        funcStatus === 'Masih Berfungsi' ? 'MASIH BERFUNGSI' : 
+                                        (funcStatus === 'Tidak Berfungsi' ? 'TIDAK BERFUNGSI' : 
+                                         funcStatus === 'Tutup Kekal' ? 'TUTUP KEKAL' : 'BELUM DIVERIFIKASI')
+                                    }</span>
+                                </span>
+
+                                ${pps.Nama_Pegawai_Pemeriksa ? `
+                                    <span class="popup-label">Pemeriksa:</span>
+                                    <span class="popup-value">${pps.Nama_Pegawai_Pemeriksa}</span>
+                                ` : ''}
+
+                                ${pps.Tarikh_Lawatan_2026 ? `
+                                    <span class="popup-label">Tarikh Lawat:</span>
+                                    <span class="popup-value">${pps.Tarikh_Lawatan_2026}</span>
+                                ` : ''}
+
+                                ${pps.Sebab_Tidak_Berfungsi ? `
+                                    <span class="popup-label" style="color:var(--color-danger)">Sebab Rosak:</span>
+                                    <span class="popup-value" style="color:var(--color-danger); font-weight:700;">${pps.Sebab_Tidak_Berfungsi}</span>
+                                ` : ''}
+
+                                ${pps.Catatan_Tambahan ? `
+                                    <span class="popup-label">Catatan:</span>
+                                    <span class="popup-value" style="font-style:italic;">${pps.Catatan_Tambahan}</span>
+                                ` : ''}
+                            </div>
+                        </div>
+                    `;
+
+                    marker.bindPopup(popupContent);
+                    markerCluster.addLayer(marker);
+                }
+            });
+        }
+
+        // Highlight malfunctioning PPS centers
+        function renderMalfunctioningList() {
+            const listContainer = document.getElementById('malfunctionList');
+            const panel = document.getElementById('malfunctionPanel');
+            listContainer.innerHTML = '';
+
+            const brokenCenters = rawData.filter(d => d.Status_Fungsi_Semasa === 'Tidak Berfungsi');
+
+            if (brokenCenters.length > 0) {
+                panel.style.display = 'block';
+                brokenCenters.forEach(c => {
+                    const li = document.createElement('li');
+                    li.className = 'malfunction-item';
+                    
+                    const descDiv = document.createElement('div');
+                    descDiv.innerHTML = `<strong>${c.PPS}</strong> (Daerah: ${capitalizeFirst(c.Daerah)})`;
+                    
+                    const reasonSpan = document.createElement('span');
+                    reasonSpan.textContent = c.Sebab_Tidak_Berfungsi || "Isu teknikal dikesan";
+                    descDiv.appendChild(reasonSpan);
+
+                    li.appendChild(descDiv);
+
+                    // Locate center on map button
+                    const btnLocate = document.createElement('button');
+                    btnLocate.style.background = 'rgba(239, 68, 68, 0.15)';
+                    btnLocate.style.color = '#ff8a8a';
+                    btnLocate.style.border = '1px solid rgba(239, 68, 68, 0.3)';
+                    btnLocate.style.padding = '4px 8px';
+                    btnLocate.style.borderRadius = '4px';
+                    btnLocate.style.fontSize = '10px';
+                    btnLocate.style.cursor = 'pointer';
+                    btnLocate.textContent = 'LIHAT PETA';
+                    
+                    btnLocate.addEventListener('click', () => {
+                        const lat = parseFloat(c.Latitude);
+                        const lon = parseFloat(c.Longitude);
+                        if (!isNaN(lat) && !isNaN(lon)) {
+                            map.setView([lat, lon], 13);
+                            // Open marker popup after small delay to let zoom complete
+                            setTimeout(() => {
+                                markerCluster.eachLayer(layer => {
+                                    if (layer.getLatLng().lat === lat && layer.getLatLng().lng === lon) {
+                                        layer.openPopup();
+                                    }
+                                });
+                            }, 500);
+                            document.getElementById('map').scrollIntoView({ behavior: 'smooth' });
+                        }
+                    });
+                    
+                    li.appendChild(btnLocate);
+                    listContainer.appendChild(li);
+                });
+            } else {
+                panel.style.display = 'none';
+            }
+        }
+
+        // Render Statistics Charts (Stacked bar & doughnut)
+        function renderCharts() {
+            // Chart 1: Stacked Bar Chart by District
+            const districtsStats = {};
+            districtsList.forEach(d => {
+                districtsStats[d] = { visited: 0, notVisited: 0, unverified: 0 };
+            });
+
+            // Fill counts based on FILTERED data to support cross-filtering
+            filteredData.forEach(row => {
+                const d = capitalizeFirst(row.Daerah || '');
+                if (districtsStats[d]) {
+                    const lStatus = (row.Status_Lawatan_PKD_2026 || '').trim();
+                    if (lStatus === 'Telah Dilawati') {
+                        districtsStats[d].visited += 1;
+                    } else if (lStatus === 'Belum Dilawati') {
+                        districtsStats[d].notVisited += 1;
+                    } else {
+                        districtsStats[d].unverified += 1; // Blank cell (Belum Diverifikasi)
+                    }
+                }
+            });
+
+            const labels = Object.keys(districtsStats);
+            const visitedData = labels.map(l => districtsStats[l].visited);
+            const notVisitedData = labels.map(l => districtsStats[l].notVisited);
+            const unverifiedData = labels.map(l => districtsStats[l].unverified);
+
+            if (districtChartRef) {
+                districtChartRef.destroy();
+            }
+
+            const ctx1 = document.getElementById('districtVisitChart').getContext('2d');
+            
+            // Get CSS values for theme matching
+            const isDark = document.documentElement.getAttribute('data-theme') !== 'light';
+            const textGridColor = isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)';
+            const textLabelColor = isDark ? '#94a3b8' : '#475569';
+
+            districtChartRef = new Chart(ctx1, {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [
+                        {
+                            label: 'Telah Dilawati (Verified)',
+                            data: visitedData,
+                            backgroundColor: '#10b981', // green
+                        },
+                        {
+                            label: 'Belum Dilawati (Verified)',
+                            data: notVisitedData,
+                            backgroundColor: '#f59e0b', // yellow
+                        },
+                        {
+                            label: 'Belum Diverifikasi (Blank)',
+                            data: unverifiedData,
+                            backgroundColor: 'rgba(14, 165, 233, 0.45)', // sky blue
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    indexAxis: 'y', // Horizontal bars
+                    plugins: {
+                        legend: {
+                            display: true,
+                            position: 'bottom',
+                            labels: {
+                                color: textLabelColor,
+                                font: { size: 10, family: 'Inter' },
+                                boxWidth: 10
+                            }
+                        },
+                        tooltip: {
+                            mode: 'index',
+                            intersect: false
+                        }
+                    },
+                    scales: {
+                        x: {
+                            stacked: true,
+                            grid: { color: textGridColor },
+                            ticks: { color: textLabelColor }
+                        },
+                        y: {
+                            stacked: true,
+                            grid: { display: false },
+                            ticks: { 
+                                color: textLabelColor,
+                                autoSkip: false // Force display of all 12 districts
+                            }
+                        }
+                    }
+                }
+            });
+
+            // Chart 2: Functions Doughnut
+            const funcCounts = { functional: 0, broken: 0, closed: 0, empty: 0 };
+            
+            // Fill counts based on FILTERED data to support cross-filtering
+            filteredData.forEach(row => {
+                const status = (row.Status_Fungsi_Semasa || '').trim();
+                if (status === 'Masih Berfungsi') {
+                    funcCounts.functional += 1;
+                } else if (status === 'Tidak Berfungsi') {
+                    funcCounts.broken += 1;
+                } else if (status === 'Tutup Kekal') {
+                    funcCounts.closed += 1;
+                } else {
+                    funcCounts.empty += 1;
+                }
+            });
+
+            if (functionChartRef) {
+                functionChartRef.destroy();
+            }
+
+            const ctx2 = document.getElementById('functionStatusChart').getContext('2d');
+            functionChartRef = new Chart(ctx2, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Masih Berfungsi (Verified)', 'Tidak Berfungsi (Verified)', 'Tutup Kekal (Verified)', 'Belum Diverifikasi (Blank)'],
+                    datasets: [{
+                        data: [funcCounts.functional, funcCounts.broken, funcCounts.closed, funcCounts.empty],
+                        backgroundColor: [
+                            '#10b981', // green
+                            '#ef4444', // red
+                            '#64748b', // grey
+                            'rgba(14, 165, 233, 0.45)' // sky blue
+                        ],
+                        borderWidth: 1,
+                        borderColor: isDark ? '#0b0f19' : '#fff'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    cutout: '65%',
+                    plugins: {
+                        legend: {
+                            display: true,
+                            position: 'bottom',
+                            labels: {
+                                color: textLabelColor,
+                                font: { size: 10, family: 'Inter' },
+                                boxWidth: 10
+                            }
+                        }
+                    }
+                }
+            });
+
+            // Chart 3: Facility Types Doughnut (cross-filtered)
+            const typeCounts = {};
+            filteredData.forEach(row => {
+                const type = (row.Jenis || 'Lain-lain').trim();
+                typeCounts[type] = (typeCounts[type] || 0) + 1;
+            });
+
+            const typeLabels = Object.keys(typeCounts).sort((a,b) => typeCounts[b] - typeCounts[a]);
+            const typeData = typeLabels.map(l => typeCounts[l]);
+
+            const colorPalette = {
+                'Sekolah': '#3b82f6', // royal blue
+                'Dewan': '#f59e0b', // amber
+                'Masjid': '#10b981', // green
+                'Surau': '#0ea5e9', // sky blue
+                'Pusat Komuniti': '#ec4899', // pink
+                'Balairaya': '#8b5cf6', // purple
+                'Lain-lain': '#64748b' // slate grey
+            };
+            
+            const typeColors = typeLabels.map(l => colorPalette[l] || '#64748b');
+
+            if (facilityTypeChartRef) {
+                facilityTypeChartRef.destroy();
+            }
+
+            const ctx3 = document.getElementById('facilityTypeChart').getContext('2d');
+            facilityTypeChartRef = new Chart(ctx3, {
+                type: 'doughnut',
+                data: {
+                    labels: typeLabels,
+                    datasets: [{
+                        data: typeData,
+                        backgroundColor: typeColors,
+                        borderWidth: 1,
+                        borderColor: isDark ? '#0b0f19' : '#fff'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    cutout: '65%',
+                    plugins: {
+                        legend: {
+                            display: true,
+                            position: 'bottom',
+                            labels: {
+                                color: textLabelColor,
+                                font: { size: 9, family: 'Inter' },
+                                boxWidth: 8
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        // Render paginated data table
+        function renderTable() {
+            const tableBody = document.getElementById('ppsTableBody');
+            tableBody.innerHTML = '';
+
+            const totalRows = filteredData.length;
+            
+            if (totalRows === 0) {
+                tableBody.innerHTML = `
+                    <tr>
+                        <td colspan="7" style="text-align: center; padding: 40px; color: var(--text-muted);">
+                            Tiada rekod PPS sepadan dengan tapisan anda.
+                        </td>
+                    </tr>
+                `;
+                document.getElementById('paginationInfo').textContent = 'Halaman 0 dari 0';
+                document.getElementById('paginationControls').innerHTML = '';
+                return;
+            }
+
+            const totalPages = Math.ceil(totalRows / rowsPerPage);
+            if (currentPage > totalPages) currentPage = totalPages;
+
+            const startIndex = (currentPage - 1) * rowsPerPage;
+            const endIndex = Math.min(startIndex + rowsPerPage, totalRows);
+            const pageData = filteredData.slice(startIndex, endIndex);
+
+            pageData.forEach(row => {
+                const tr = document.createElement('tr');
+                tr.style.cursor = 'pointer';
+
+                // Locate on map when clicking row
+                tr.addEventListener('click', (e) => {
+                    // Don't trigger if clicked on child interactive elements if any
+                    const lat = parseFloat(row.Latitude);
+                    const lon = parseFloat(row.Longitude);
+                    if (!isNaN(lat) && !isNaN(lon)) {
+                        map.setView([lat, lon], 13);
+                        // Open marker popup after small delay to let zoom complete
+                        setTimeout(() => {
+                            markerCluster.eachLayer(layer => {
+                                if (layer.getLatLng().lat === lat && layer.getLatLng().lng === lon) {
+                                    layer.openPopup();
+                                }
+                            });
+                        }, 500);
+                        document.getElementById('map').scrollIntoView({ behavior: 'smooth' });
+                    }
+                });
+
+                // Badges
+                const visitStatus = (row.Status_Lawatan_PKD_2026 || '').trim();
+                let visitBadge = `<span class="badge badge-empty">BELUM DIVERIFIKASI</span>`;
+                if (visitStatus === 'Telah Dilawati') {
+                    visitBadge = `<span class="badge badge-visited">TELAH DILAWATI</span>`;
+                } else if (visitStatus === 'Belum Dilawati') {
+                    visitBadge = `<span class="badge badge-pending">BELUM DILAWATI</span>`;
+                }
+
+                const funcStatus = (row.Status_Fungsi_Semasa || '').trim();
+                let funcBadge = `<span class="badge badge-empty">BELUM DIVERIFIKASI</span>`;
+                if (funcStatus === 'Masih Berfungsi') {
+                    funcBadge = `<span class="badge badge-func-yes">MASIH BERFUNGSI</span>`;
+                } else if (funcStatus === 'Tidak Berfungsi') {
+                    funcBadge = `<span class="badge badge-func-no">TIDAK BERFUNGSI</span>`;
+                } else if (funcStatus === 'Tutup Kekal') {
+                    funcBadge = `<span class="badge badge-func-closed">TUTUP KEKAL</span>`;
+                }
+
+                const ulasanText = row.Sebab_Tidak_Berfungsi ? 
+                    `<strong style="color:var(--color-danger)">${row.Sebab_Tidak_Berfungsi}</strong>${row.Catatan_Tambahan ? ' - ' + row.Catatan_Tambahan : ''}` : 
+                    (row.Catatan_Tambahan || '-');
+
+                tr.innerHTML = `
+                    <td style="font-weight: 600;">${row.PPS}</td>
+                    <td>${capitalizeFirst(row.Daerah)}</td>
+                    <td>${row.DUN || '-'}</td>
+                    <td style="text-align: right; font-family: 'JetBrains Mono', monospace;">${parseInt(row.Kapasiti) || 0}</td>
+                    <td>${visitBadge}</td>
+                    <td>${funcBadge}</td>
+                    <td title="${ulasanText.replace(/"/g, '&quot;')}">${ulasanText}</td>
+                `;
+
+                tableBody.appendChild(tr);
+            });
+
+            // Update pagination text
+            document.getElementById('paginationInfo').textContent = `Halaman ${currentPage} dari ${totalPages} (Baris ${startIndex + 1}-${endIndex} dari ${totalRows})`;
+
+            // Draw pagination controls
+            renderPaginationControls(totalPages);
+        }
+
+        // Draw pagination back/next/number buttons
+        function renderPaginationControls(totalPages) {
+            const container = document.getElementById('paginationControls');
+            container.innerHTML = '';
+
+            // Prev Button
+            const btnPrev = document.createElement('button');
+            btnPrev.className = 'page-btn';
+            btnPrev.disabled = currentPage === 1;
+            btnPrev.innerHTML = '←';
+            btnPrev.addEventListener('click', () => {
+                currentPage--;
+                renderTable();
+            });
+            container.appendChild(btnPrev);
+
+            // Numeric buttons (show limited buttons if totalPages is large)
+            const maxVisibleButtons = 5;
+            let startBtn = Math.max(1, currentPage - Math.floor(maxVisibleButtons / 2));
+            let endBtn = Math.min(totalPages, startBtn + maxVisibleButtons - 1);
+            
+            if (endBtn - startBtn + 1 < maxVisibleButtons) {
+                startBtn = Math.max(1, endBtn - maxVisibleButtons + 1);
+            }
+
+            for (let i = startBtn; i <= endBtn; i++) {
+                const btnNum = document.createElement('button');
+                btnNum.className = `page-btn ${currentPage === i ? 'active' : ''}`;
+                btnNum.textContent = i;
+                btnNum.addEventListener('click', () => {
+                    currentPage = i;
+                    renderTable();
+                });
+                container.appendChild(btnNum);
+            }
+
+            // Next Button
+            const btnNext = document.createElement('button');
+            btnNext.className = 'page-btn';
+            btnNext.disabled = currentPage === totalPages;
+            btnNext.innerHTML = '→';
+            btnNext.addEventListener('click', () => {
+                currentPage++;
+                renderTable();
+            });
+            container.appendChild(btnNext);
+        }
+
+        // Handle sorting columns of the table
+        function handleSort(column) {
+            if (currentSortColumn === column) {
+                currentSortDirection = currentSortDirection === 'asc' ? 'desc' : 'asc';
+            } else {
+                currentSortColumn = column;
+                currentSortDirection = 'asc';
+            }
+
+            // Update headers sort symbols visual feedback
+            const headers = document.querySelectorAll('table.pps-table th');
+            headers.forEach(th => {
+                const icon = th.querySelector('.sort-icon');
+                if (icon) {
+                    icon.textContent = '⇅';
+                }
+            });
+
+            const activeIcon = document.getElementById(`sort_${column}`);
+            if (activeIcon) {
+                activeIcon.textContent = currentSortDirection === 'asc' ? '▲' : '▼';
+            }
+
+            triggerFilters();
+        }
+
+        // Perform sorting on filteredData array
+        function sortDataset() {
+            filteredData.sort((a, b) => {
+                let valA = a[currentSortColumn] || '';
+                let valB = b[currentSortColumn] || '';
+
+                // Handle capacity numbers sort correctly
+                if (currentSortColumn === 'Kapasiti') {
+                    const numA = parseInt(valA) || 0;
+                    const numB = parseInt(valB) || 0;
+                    return currentSortDirection === 'asc' ? numA - numB : numB - numA;
+                }
+
+                // Default string sort
+                valA = valA.toString().toLowerCase().trim();
+                valB = valB.toString().toLowerCase().trim();
+
+                if (valA < valB) return currentSortDirection === 'asc' ? -1 : 1;
+                if (valA > valB) return currentSortDirection === 'asc' ? 1 : -1;
+                return 0;
+            });
+        }
+
+        // Export active filtered data rows to CSV downloadable file
+        function exportToCSV() {
+            if (filteredData.length === 0) {
+                showToast("Tiada data untuk dieksport.", "error");
+                return;
+            }
+
+            // Headers row definition
+            const headers = ['PPS', 'Daerah', 'Zon', 'Parlimen', 'DUN', 'Kapasiti', 'Status_Lawatan_PKD_2026', 'Tarikh_Lawatan_2026', 'Nama_Pegawai_Pemeriksa', 'Jawatan_Pegawai', 'Status_Fungsi_Semasa', 'Kapasiti_Semasa_2026', 'Sebab_Tidak_Berfungsi', 'Catatan_Tambahan'];
+            
+            let csvContent = '\uFEFF'; // UTF-8 BOM to display special characters correctly in Excel
+            csvContent += headers.map(h => `"${h}"`).join(',') + '\r\n';
+
+            filteredData.forEach(row => {
+                const rowValues = headers.map(header => {
+                    let val = row[header] || '';
+                    // Replace double quotes inside cell with double double quotes
+                    val = val.toString().replace(/"/g, '""').replace(/\r?\n/g, ' ');
+                    return `"${val}"`;
+                });
+                csvContent += rowValues.join(',') + '\r\n';
+            });
+
+            // Create download anchor link
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const link = document.createElement('a');
+            const url = URL.createObjectURL(blob);
+            
+            const timestamp = new Date().toISOString().slice(0, 10);
+            link.setAttribute('href', url);
+            link.setAttribute('download', `PPS_Kedah_Verifikasi_Export_${timestamp}.csv`);
+            link.style.visibility = 'hidden';
+            
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            
+            showToast("Fail CSV berjaya dimuat turun!", "success");
+        }
+
+        // Theme Toggle: Dark and Light Mode stylesheet configurations
+        function initTheme() {
+            const savedTheme = localStorage.getItem('theme') || 'dark';
+            document.documentElement.setAttribute('data-theme', savedTheme);
+            updateThemeIcon(savedTheme);
+        }
+
+        function toggleTheme() {
+            const currentTheme = document.documentElement.getAttribute('data-theme');
+            const newTheme = currentTheme === 'light' ? 'dark' : 'light';
+            
+            document.documentElement.setAttribute('data-theme', newTheme);
+            localStorage.setItem('theme', newTheme);
+            
+            updateThemeIcon(newTheme);
+            setMapTheme();
+            
+            // Re-render chart since text colors change
+            renderCharts();
+            
+            showToast(`Tema bertukar kepada Mode ${newTheme === 'dark' ? 'Gelap' : 'Cerah'}.`, "info");
+        }
+
+        function updateThemeIcon(theme) {
+            const icon = document.getElementById('themeIcon');
+            if (theme === 'light') {
+                icon.setAttribute('data-lucide', 'moon');
+            } else {
+                icon.setAttribute('data-lucide', 'sun');
+            }
+            lucide.createIcons();
+        }
+
+        // Start countdown timer for auto refresh
+        function startRefreshTimer() {
+            if (refreshTimer) clearInterval(refreshTimer);
+            
+            const countdownBar = document.getElementById('countdownBar');
+            
+            refreshTimer = setInterval(() => {
+                secondsRemaining--;
+                
+                // Update UI text
+                document.getElementById('syncStatus').textContent = `Segarkan dalam ${secondsRemaining}s`;
+
+                // Update SVG ring dash offset
+                const percentDone = (REFRESH_INTERVAL_SEC - secondsRemaining) / REFRESH_INTERVAL_SEC;
+                const circumference = 2 * Math.PI * 12; // 75.4
+                const offset = percentDone * circumference;
+                countdownBar.style.strokeDashoffset = offset;
+
+                if (secondsRemaining <= 0) {
+                    showToast("Masa tamat. Segarkan pangkalan data...", "info");
+                    loadDashboardData();
+                }
+            }, 1000);
+        }
+
+        // Floating Toast message notifications
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toastContainer');
+            
+            const toast = document.createElement('div');
+            toast.className = `toast ${type}`;
+            
+            let iconName = 'info';
+            if (type === 'success') iconName = 'check-circle';
+            if (type === 'error') iconName = 'x-circle';
+
+            toast.innerHTML = `
+                <i data-lucide="${iconName}" style="width:16px; height:16px; flex-shrink:0;"></i>
+                <span>${message}</span>
+            `;
+            
+            container.appendChild(toast);
+            lucide.createIcons();
+
+            // Auto dismiss toast
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transform = 'translateY(10px)';
+                setTimeout(() => {
+                    container.removeChild(toast);
+                }, 300);
+            }, 4000);
+        }
+    </script>
+</body>
+</html>
